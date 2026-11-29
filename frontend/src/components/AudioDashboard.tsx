@@ -130,7 +130,7 @@ function AudioDashboard({ userId, status }: { userId: number; status: { volume?:
     <div className="audio-dashboard">
       <div className="dashboard-heading">
         <h2>Audio Dashboard</h2>
-        <button className="btn btn-secondary" onClick={() => { setEditing(!editing); setError(''); }}>
+        <button className="btn btn-secondary" onClick={() => { setEditing(!editing); setLoading(false); setError(''); }}>
           {editing ? 'Done' : 'Configure'}
         </button>
       </div>
@@ -140,7 +140,7 @@ function AudioDashboard({ userId, status }: { userId: number; status: { volume?:
           <h3>Add module</h3>
           <label>Module
             <select value={type} onChange={e => {
-              setType(e.target.value as ModuleType); setFolder(''); setSelected(''); setFolders([]); setItems([]); setError('');
+              setType(e.target.value as ModuleType); setFolder(''); setSelected(''); setFolders([]); setItems([]); setLoading(false); setError('');
             }}>
               {Object.entries(types).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
@@ -148,7 +148,7 @@ function AudioDashboard({ userId, status }: { userId: number; status: { volume?:
           {type !== 'playback' && type !== 'volume' && (
             <>
               <label>Folder
-                <select value={folder} onChange={e => { setFolder(e.target.value); setSelected(''); setItems([]); setError(''); }}>
+                <select value={folder} onChange={e => { setFolder(e.target.value); setSelected(''); setItems([]); setLoading(false); setError(''); }}>
                   <option value="">Select a folder</option>
                   {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>
