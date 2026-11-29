@@ -490,6 +490,12 @@ class PlaybackController:
         """Insert a track after the current track and immediately play it."""
         insert_at = self.current_track_index + 1 if self.current_playlist else 0
         current = self.current_playlist[self.current_track_index] if self.current_playlist else None
+        if not self.shuffle_enabled:
+            self.original_playlist = self.current_playlist.copy()
+        else:
+            for item in self.current_playlist:
+                if not any(original is item for original in self.original_playlist):
+                    self.original_playlist.append(item)
         if self.shuffle_enabled and self.original_playlist and current:
             original_index = next(
                 (i for i, item in enumerate(self.original_playlist) if item is current),
@@ -999,7 +1005,7 @@ class PlaybackController:
         # If there's a current track and we want to preserve it, move it to position 0
         if current_track:
             # Remove current track from shuffled list
-            shuffled = [t for t in shuffled if t.get('path') != current_track.get('path')]
+            shuffled.pop(next(i for i, t in enumerate(shuffled) if t is current_track))
             # Insert at beginning
             shuffled.insert(0, current_track)
             self.current_track_index = 0

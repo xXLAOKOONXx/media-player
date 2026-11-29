@@ -4,6 +4,7 @@ import type { User } from '../types';
 import PlaylistManager from '../components/PlaylistManager';
 import PlaybackControls from '../components/PlaybackControls';
 import NowPlaying from '../components/NowPlaying';
+import AudioDashboard from '../components/AudioDashboard';
 import SoundEffectsManager from '../components/SoundEffectsManager';
 import MusicManager from '../components/MusicManager';
 import SettingsManager from '../components/SettingsManager';
@@ -25,6 +26,7 @@ function AudioPage({ currentUser }: AudioPageProps) {
   // Derive active tab from URL path
   const getActiveTabFromPath = () => {
     const path = location.pathname;
+    if (path.includes('/dashboard')) return 'dashboard';
     if (path.includes('/player')) return 'player';
     if (path.includes('/playlists')) return 'playlists';
     if (path.includes('/music')) return 'music';
@@ -33,7 +35,7 @@ function AudioPage({ currentUser }: AudioPageProps) {
     return 'player'; // default
   };
 
-  const [activeTab, setActiveTab] = useState<'playlists' | 'player' | 'soundeffects' | 'music' | 'settings'>(getActiveTabFromPath());
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'playlists' | 'player' | 'soundeffects' | 'music' | 'settings'>(getActiveTabFromPath());
   const [playbackStatus, setPlaybackStatus] = useState<any>(null);
 
   // Sync activeTab with URL changes
@@ -73,6 +75,7 @@ function AudioPage({ currentUser }: AudioPageProps) {
     <div className="audio-page">
       <PageMenu
         items={[
+          { key: 'dashboard', label: 'Dashboard' },
           { key: 'player', label: 'Player' },
           { key: 'playlists', label: 'Playlists' },
           { key: 'music', label: 'Music' },
@@ -86,6 +89,9 @@ function AudioPage({ currentUser }: AudioPageProps) {
       />
 
       <main className="App-main">
+        {activeTab === 'dashboard' && (
+          <AudioDashboard key={currentUser.id} userId={currentUser.id} status={interpolatedStatus} />
+        )}
         {activeTab === 'player' && (
           <div className="player-view">
             <NowPlaying status={interpolatedStatus} />

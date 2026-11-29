@@ -37,3 +37,21 @@ def test_insert_next_starts_empty_queue(monkeypatch):
     assert controller.insert_next_and_play(track)
     assert controller.current_playlist == [track]
     assert controller.original_playlist == [track]
+
+
+def test_insert_next_keeps_tracks_missing_from_original_order(monkeypatch):
+    monkeypatch.setattr(playback_module, "PYGAME_AVAILABLE", False)
+    controller = PlaybackController()
+    a, b = {"path": "a"}, {"path": "b"}
+    controller.original_playlist = [a]
+    controller.current_playlist = [a, b]
+    controller.shuffle_enabled = True
+    monkeypatch.setattr(controller, "play", lambda index: True)
+    selected = {"path": "a"}
+    assert controller.insert_next_and_play(selected)
+    controller.current_track_index = 1
+    controller.set_shuffle(False)
+    assert controller.current_playlist == [a, selected, b]
+    assert controller.current_playlist[controller.current_track_index] is selected
+    controller.set_shuffle(True)
+    assert len(controller.current_playlist) == 3
