@@ -210,6 +210,15 @@ class DatabaseManager:
             )
         ''')
 
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS user_audio_dashboards (
+                user_id INTEGER PRIMARY KEY,
+                modules TEXT NOT NULL,
+                updated_at REAL NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+            )
+        ''')
+
         # Saved per-user audio/subtitle defaults for videos/series/seasons.
         # NOTE: name spelling matches existing UI request ("prefered_").
         cursor.execute('''
@@ -2770,6 +2779,37 @@ class DatabaseManager:
 
         conn.commit()
         conn.close()
+
+    def get_user_audio_dashboard(self, user_id: int) -> list | None:
+        """Get a user's saved audio dashboard, if one exists."""
+        conn = self._get_connection()
+        try:
+            row = conn.execute(
+                'SELECT modules FROM user_audio_dashboards WHERE user_id = ?',
+                (user_id,),
+            ).fetchone()
+            return json.loads(row[0]) if row else None
+        finally:
+            conn.close()
+
+    def save_user_audio_dashboard(self, user_id: int, modules: list) -> None:
+        """Save a user's audio dashboard."""
+        serialized = json.dumps(modules)
+        conn = self._get_connection()
+        try:
+            conn.execute(
+                '''
+                INSERT INTO user_audio_dashboards (user_id, modules, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    modules = excluded.modules,
+                    updated_at = excluded.updated_at
+                ''',
+                (user_id, serialized, time.time()),
+            )
+            conn.commit()
+        finally:
+            conn.close()
     
     def delete_user(self, user_id):
         """Delete a user"""

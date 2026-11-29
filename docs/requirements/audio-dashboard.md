@@ -4,7 +4,7 @@ URL: `/audio/dashboard`
 
 Source component: `frontend/src/components/AudioDashboard.tsx`
 
-The Dashboard provides individually configurable audio modules. The initial dashboard contains Play / Pause and Volume. Choose **Configure** to add modules, move them up or down, or remove them; **Done** closes configuration. Module order and selections are saved in the browser's local storage separately for each user on that browser. An empty dashboard can be configured again.
+The Dashboard provides individually configurable audio modules. The initial dashboard contains Play / Pause and Volume. Choose **Configure** to add modules, move them up or down, or remove them; **Done** closes configuration. Module order and selections are saved on the server for the logged-in user and follow that account across browsers and devices. Existing browser-local settings are migrated to the server when no server configuration exists. An empty dashboard can be configured again.
 
 Available modules:
 - **Play / Pause** toggles the current playback state.

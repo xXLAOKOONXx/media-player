@@ -14,23 +14,23 @@ const types: Record<ModuleType, string> = {
   track: 'Play track next',
 };
 
+const defaultModules: Module[] = [
+  { id: 'playback', type: 'playback', label: types.playback },
+  { id: 'volume', type: 'volume', label: types.volume },
+];
+
+function parseModules(value: unknown): Module[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.filter((module): module is Module =>
+    module && typeof module.id === 'string' && typeof module.label === 'string' &&
+    Object.hasOwn(types, module.type) &&
+    (module.value === undefined || typeof module.value === 'string'));
+}
+
 function AudioDashboard({ userId, status }: { userId: number; status: { volume?: number; is_playing?: boolean; is_paused?: boolean } | null }) {
   const storageKey = `audio.dashboard.${userId}`;
-  const [modules, setModules] = useState<Module[]>(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed.filter((m): m is Module =>
-          m && typeof m.id === 'string' && typeof m.label === 'string' &&
-          Object.hasOwn(types, m.type) && (m.value === undefined || typeof m.value === 'string'));
-      }
-    } catch { /* Use the default dashboard when saved settings are unavailable. */ }
-    return [
-      { id: 'playback', type: 'playback', label: types.playback },
-      { id: 'volume', type: 'volume', label: types.volume },
-    ];
-  });
+  const [modules, setModules] = useState<Module[]>(defaultModules);
+  const [dashboardLoaded, setDashboardLoaded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [type, setType] = useState<ModuleType>('playback');
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -40,6 +40,45 @@ function AudioDashboard({ userId, status }: { userId: number; status: { volume?:
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [volume, setVolume] = useState<number>(status?.volume ?? 50);
+
+  useEffect(() => {
+    let active = true;
+    const loadDashboard = async () => {
+      try {
+        const response = await fetch('/api/user/audio-dashboard', { credentials: 'include' });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        const saved = parseModules(data.modules);
+        if (saved) {
+          if (active) setModules(saved);
+          return;
+        }
+
+        try {
+          const legacy = localStorage.getItem(storageKey);
+          const migrated = legacy === null ? null : parseModules(JSON.parse(legacy));
+          if (migrated && active) {
+            setModules(migrated);
+            const saveResponse = await fetch('/api/user/audio-dashboard', {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ modules: migrated }),
+            });
+            if (!saveResponse.ok) throw new Error();
+          }
+        } catch {
+          if (active) setError('Could not migrate dashboard settings from this browser.');
+        }
+      } catch {
+        if (active) setError('Could not load dashboard settings.');
+      } finally {
+        if (active) setDashboardLoaded(true);
+      }
+    };
+    void loadDashboard();
+    return () => { active = false; };
+  }, [storageKey]);
 
   useEffect(() => {
     if (typeof status?.volume === 'number') setVolume(status.volume);
@@ -74,11 +113,15 @@ function AudioDashboard({ userId, status }: { userId: number; status: { volume?:
 
   const save = (next: Module[]) => {
     setModules(next);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      setError('Could not save dashboard settings in this browser.');
-    }
+    setError('');
+    void fetch('/api/user/audio-dashboard', {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ modules: next }),
+    }).then(response => {
+      if (!response.ok) throw new Error();
+    }).catch(() => setError('Could not save dashboard settings.'));
   };
 
   const post = async (path: string, body?: object) => {
@@ -130,7 +173,7 @@ function AudioDashboard({ userId, status }: { userId: number; status: { volume?:
     <div className="audio-dashboard">
       <div className="dashboard-heading">
         <h2>Audio Dashboard</h2>
-        <button className="btn btn-secondary" onClick={() => { setEditing(!editing); setLoading(false); setError(''); }}>
+        <button className="btn btn-secondary" disabled={!dashboardLoaded} onClick={() => { setEditing(!editing); setLoading(false); setError(''); }}>
           {editing ? 'Done' : 'Configure'}
         </button>
       </div>

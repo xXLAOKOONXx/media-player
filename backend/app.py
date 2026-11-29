@@ -375,6 +375,47 @@ async def update_user_preferences():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+
+@app.route('/api/user/audio-dashboard', methods=['GET'])
+@require_auth(user_manager)
+async def get_user_audio_dashboard():
+    """Get the current user's audio dashboard configuration."""
+    modules = await asyncio.to_thread(db.get_user_audio_dashboard, request.current_user['id'])
+    return jsonify({'modules': modules})
+
+
+@app.route('/api/user/audio-dashboard', methods=['PUT'])
+@require_auth(user_manager)
+async def update_user_audio_dashboard():
+    """Save the current user's audio dashboard configuration."""
+    if request.content_length and request.content_length > 1_000_000:
+        return jsonify({'error': 'Dashboard configuration is too large'}), 413
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Expected a JSON object'}), 400
+    modules = data.get('modules')
+    valid_types = {'playback', 'volume', 'playlist', 'effect', 'track'}
+    if not isinstance(modules, list) or len(modules) > 100:
+        return jsonify({'error': 'modules must be a list of at most 100 items'}), 400
+    for module in modules:
+        if (
+            not isinstance(module, dict)
+            or not isinstance(module.get('id'), str)
+            or not module['id']
+            or len(module['id']) > 200
+            or not isinstance(module.get('type'), str)
+            or module['type'] not in valid_types
+            or not isinstance(module.get('label'), str)
+            or len(module['label']) > 500
+            or ('value' in module and (
+                not isinstance(module['value'], str) or len(module['value']) > 4096
+            ))
+        ):
+            return jsonify({'error': 'Invalid dashboard module'}), 400
+
+    await asyncio.to_thread(db.save_user_audio_dashboard, request.current_user['id'], modules)
+    return jsonify({'modules': modules})
+
 # Public endpoint for login page
 @app.route('/api/auth/available-users', methods=['GET'])
 async def get_available_users():
