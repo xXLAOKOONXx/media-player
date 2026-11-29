@@ -468,6 +468,7 @@ class PlaybackController:
                 # Repeat current track
                 self._reset_crossfade_state()
                 self.play()
+
             else:
                 # Move to next track
                 self.current_track_index = self.current_track_index + 1
@@ -484,6 +485,26 @@ class PlaybackController:
                 
                 self._reset_crossfade_state()
                 self.play()
+
+    def insert_next_and_play(self, track):
+        """Insert a track after the current track and immediately play it."""
+        insert_at = self.current_track_index + 1 if self.current_playlist else 0
+        current = self.current_playlist[self.current_track_index] if self.current_playlist else None
+        if self.shuffle_enabled and self.original_playlist and current:
+            original_index = next(
+                (i for i, item in enumerate(self.original_playlist) if item is current),
+                None,
+            )
+            if original_index is None:
+                original_index = next(
+                    (i for i, item in enumerate(self.original_playlist) if item.get('path') == current.get('path')),
+                    len(self.original_playlist) - 1,
+                )
+            self.original_playlist.insert(original_index + 1, track)
+        else:
+            self.original_playlist.insert(insert_at, track)
+        self.current_playlist.insert(insert_at, track)
+        return self.play(insert_at)
     
     def previous(self):
         """Go to previous track"""
@@ -947,10 +968,11 @@ class PlaybackController:
                 
                 # Update current track index to match in original order
                 if current_track:
-                    for i, track in enumerate(self.current_playlist):
-                        if track.get('path') == current_track.get('path'):
-                            self.current_track_index = i
-                            break
+                    index = next((i for i, track in enumerate(self.current_playlist) if track is current_track), None)
+                    if index is None:
+                        index = next((i for i, track in enumerate(self.current_playlist) if track.get('path') == current_track.get('path')), None)
+                    if index is not None:
+                        self.current_track_index = index
         
         self._broadcast_status()
         return True

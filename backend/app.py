@@ -1062,6 +1062,37 @@ async def add_tracks_to_current_playlist():
     })
 
 # Playback Control APIs
+@app.route('/api/audio/playback/insert-next', methods=['POST'])
+async def insert_next_track():
+    """Insert a library track after the current track and play it."""
+    data = request.get_json(silent=True) or {}
+    media_id = data.get('media_id')
+    if not isinstance(media_id, str) or not media_id:
+        return jsonify({'error': 'media_id is required'}), 400
+
+    tracks = await asyncio.to_thread(db.get_music_tracks_by_media_ids, [media_id])
+    path = tracks.get(media_id, {}).get('path')
+    if not path or not await asyncio.to_thread(os.path.isfile, path):
+        return jsonify({'error': 'Track not found'}), 404
+
+    track = {'path': path}
+    try:
+        metadata = await asyncio.to_thread(
+            read_audio_metadata, path, include_duration=True, include_times=True, include_tags=False,
+        )
+        if isinstance(metadata, dict):
+            track.update(metadata)
+    except Exception:
+        pass
+    track['title'] = display_title(track)
+    user = await asyncio.to_thread(user_manager.get_user_from_session, request.cookies.get('session_id'))
+    if user:
+        playback_controller.current_username = user['username']
+    if not await asyncio.to_thread(playback_controller.insert_next_and_play, track):
+        return jsonify({'error': 'Unable to play track'}), 500
+    return jsonify({'status': 'playing'})
+
+
 @app.route('/api/audio/playback/play', methods=['POST'])
 async def play():
     """Start or resume playback"""
