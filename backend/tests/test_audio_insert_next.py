@@ -1,4 +1,5 @@
 import pytest
+import copy
 
 from services.audio.playback_controller import PlaybackController
 import services.audio.playback_controller as playback_module
@@ -55,3 +56,20 @@ def test_insert_next_keeps_tracks_missing_from_original_order(monkeypatch):
     assert controller.current_playlist[controller.current_track_index] is selected
     controller.set_shuffle(True)
     assert len(controller.current_playlist) == 3
+
+
+def test_insert_next_handles_deep_copied_original_playlist(monkeypatch):
+    monkeypatch.setattr(playback_module, "PYGAME_AVAILABLE", False)
+    controller = PlaybackController()
+    a, b = {"path": "a"}, {"path": "b"}
+    controller.original_playlist = copy.deepcopy([a, b])
+    controller.current_playlist = [b, a]
+    controller.shuffle_enabled = True
+    monkeypatch.setattr(controller, "play", lambda index: True)
+    selected = {"path": "c"}
+
+    assert controller.insert_next_and_play(selected)
+    assert controller.original_playlist == [a, b, selected]
+    controller.current_track_index = 1
+    controller.set_shuffle(False)
+    assert controller.current_playlist[controller.current_track_index] is selected

@@ -493,19 +493,22 @@ class PlaybackController:
         if not self.shuffle_enabled:
             self.original_playlist = self.current_playlist.copy()
         else:
-            for item in self.current_playlist:
-                if not any(original is item for original in self.original_playlist):
+            unmatched = list(range(len(self.original_playlist)))
+            original_index = None
+            for index, item in enumerate(self.current_playlist):
+                match = next((i for i in unmatched if self.original_playlist[i] is item), None)
+                if match is None:
+                    match = next((i for i in unmatched if self.original_playlist[i] == item), None)
+                if match is None:
+                    match = next((i for i in unmatched if self.original_playlist[i].get('path') == item.get('path')), None)
+                if match is None:
                     self.original_playlist.append(item)
+                    match = len(self.original_playlist) - 1
+                else:
+                    unmatched.remove(match)
+                if index == self.current_track_index:
+                    original_index = match
         if self.shuffle_enabled and self.original_playlist and current:
-            original_index = next(
-                (i for i, item in enumerate(self.original_playlist) if item is current),
-                None,
-            )
-            if original_index is None:
-                original_index = next(
-                    (i for i, item in enumerate(self.original_playlist) if item.get('path') == current.get('path')),
-                    len(self.original_playlist) - 1,
-                )
             self.original_playlist.insert(original_index + 1, track)
         else:
             self.original_playlist.insert(insert_at, track)
