@@ -10,6 +10,7 @@ The application now uses URL-based navigation:
 - [`/login`](login.md) - User authentication and login
 
 ### Audio Routes
+- [`/audio/dashboard`](audio-dashboard.md) - Configurable audio dashboard
 - [`/audio/player`](player.md) - Player view with playback controls
 - [`/audio/playlists`](playlists.md) - Playlist management
 - [`/audio/music`](music.md) - Music library

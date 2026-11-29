@@ -468,6 +468,7 @@ class PlaybackController:
                 # Repeat current track
                 self._reset_crossfade_state()
                 self.play()
+
             else:
                 # Move to next track
                 self.current_track_index = self.current_track_index + 1
@@ -484,6 +485,35 @@ class PlaybackController:
                 
                 self._reset_crossfade_state()
                 self.play()
+
+    def insert_next_and_play(self, track):
+        """Insert a track after the current track and immediately play it."""
+        insert_at = self.current_track_index + 1 if self.current_playlist else 0
+        current = self.current_playlist[self.current_track_index] if self.current_playlist else None
+        if not self.shuffle_enabled:
+            self.original_playlist = self.current_playlist.copy()
+        else:
+            unmatched = list(range(len(self.original_playlist)))
+            original_index = None
+            for index, item in enumerate(self.current_playlist):
+                match = next((i for i in unmatched if self.original_playlist[i] is item), None)
+                if match is None:
+                    match = next((i for i in unmatched if self.original_playlist[i] == item), None)
+                if match is None:
+                    match = next((i for i in unmatched if self.original_playlist[i].get('path') == item.get('path')), None)
+                if match is None:
+                    self.original_playlist.append(item)
+                    match = len(self.original_playlist) - 1
+                else:
+                    unmatched.remove(match)
+                if index == self.current_track_index:
+                    original_index = match
+        if self.shuffle_enabled and self.original_playlist and current:
+            self.original_playlist.insert(original_index + 1, track)
+        else:
+            self.original_playlist.insert(insert_at, track)
+        self.current_playlist.insert(insert_at, track)
+        return self.play(insert_at)
     
     def previous(self):
         """Go to previous track"""
@@ -947,10 +977,11 @@ class PlaybackController:
                 
                 # Update current track index to match in original order
                 if current_track:
-                    for i, track in enumerate(self.current_playlist):
-                        if track.get('path') == current_track.get('path'):
-                            self.current_track_index = i
-                            break
+                    index = next((i for i, track in enumerate(self.current_playlist) if track is current_track), None)
+                    if index is None:
+                        index = next((i for i, track in enumerate(self.current_playlist) if track.get('path') == current_track.get('path')), None)
+                    if index is not None:
+                        self.current_track_index = index
         
         self._broadcast_status()
         return True
@@ -977,7 +1008,7 @@ class PlaybackController:
         # If there's a current track and we want to preserve it, move it to position 0
         if current_track:
             # Remove current track from shuffled list
-            shuffled = [t for t in shuffled if t.get('path') != current_track.get('path')]
+            shuffled.pop(next(i for i, t in enumerate(shuffled) if t is current_track))
             # Insert at beginning
             shuffled.insert(0, current_track)
             self.current_track_index = 0
